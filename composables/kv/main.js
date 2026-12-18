@@ -5,12 +5,23 @@ import { UIControls } from './UIControls.js';
 import { EventHandlers } from './EventHandlers.js';
 
 export class App {
-  constructor() {
+  /**
+   * @param {{ onReady?: () => void }} [options]
+   *   onReady: モデル・テクスチャ読み込み → シェーダーコンパイル → 最初の 1 フレーム描画が済んだら呼ばれる。
+   *   読み込みに失敗しても（描けるものだけで）呼ばれるので、表示待ちが永遠に続くことはない。
+   */
+  constructor({ onReady } = {}) {
     this.isPaused = false;
+    this.isReady = false;
+    this.isDestroyed = false;
     this.animationFrameId = null;
+    this.onReady = onReady;
 
     this.frameCount = 0;
-    this.init();
+    this.init().catch((error) => {
+      console.error("KV initialization failed:", error);
+      if (!this.isDestroyed) this.onReady?.();
+    });
   }
 
   async init() {
@@ -37,8 +48,36 @@ export class App {
       this.ui
     );
 
+    try {
+      await this.sceneManager.ready;
+    } catch (error) {
+      console.error("Error loading KV assets:", error);
+    }
+    if (this.isDestroyed) return;
+
+    try {
+      await this.sceneManager.renderer.compileAsync(
+        this.sceneManager.scene,
+        this.sceneManager.camera
+      );
+    } catch (error) {
+      console.warn("Shader precompile skipped:", error);
+    }
+    if (this.isDestroyed) return;
+
+    this.sceneManager.update();
+    this.postProcessing.render();
+    this.isReady = true;
+    this.onReady?.();
+
     // Start the render loop
-    this.animate();
+    if (!this.isPaused) this.scheduleNextFrame();
+  }
+
+  scheduleNextFrame() {
+    this.animationFrameId = setTimeout(() => {
+      this.animationFrameId = requestAnimationFrame(() => this.animate());
+    }, 1000 / 20);
   }
 
   animate() {
@@ -46,10 +85,8 @@ export class App {
     
     this.sceneManager.update();
     this.postProcessing.render();
-    
-    this.animationFrameId = setTimeout(() => {
-      this.animationFrameId = requestAnimationFrame(() => this.animate());
-    }, 1000 / 20);
+
+    this.scheduleNextFrame();
 
     // this.frameCount++;
     
@@ -66,6 +103,7 @@ export class App {
     this.isPaused = true;
     if (this.animationFrameId) {
       cancelAnimationFrame(this.animationFrameId);
+      clearTimeout(this.animationFrameId);
       this.animationFrameId = null;
     }
   }
@@ -73,10 +111,11 @@ export class App {
   resume() {
     if (!this.isPaused) return;
     this.isPaused = false;
-    this.animate();
+    if (this.isReady) this.animate();
   }
 
   destroy() {
+    this.isDestroyed = true;
     this.isPaused = true;
     if (this.animationFrameId) {
       cancelAnimationFrame(this.animationFrameId);

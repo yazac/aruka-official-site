@@ -22,6 +22,7 @@ useHead({
     rel: 'preload',
     as: 'image',
     type: 'image/svg+xml',
+    crossorigin: 'anonymous',
     href: `/images/aruka-logo/img-aruka-logo-${name}.svg`,
   })),
 })

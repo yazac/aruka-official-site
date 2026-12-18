@@ -12,7 +12,7 @@ export const useLoadingState = (): Ref<boolean> =>
 export const useSplashState = (): Ref<boolean> =>
   useState('splash', () => true)
 
-// KV リソース（3D オブジェクト・テクスチャ）読み込み完了フラグ
+// KV（three.js）の最初のフレーム描画完了フラグ（スプラッシュを閉じる条件）
 export const useKVResourcesLoadedState = (): Ref<boolean> =>
   useState('kv-resources-loaded', () => false)
 

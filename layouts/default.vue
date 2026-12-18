@@ -74,18 +74,21 @@ const kvResourcesLoaded = useKVResourcesLoadedState();
 
 onMounted(async() => {
   if (route.path === "/" || route.path === "/en") {
-    // Wait for KV resources to load or timeout after 2000ms
-    const kvLoadTimeout = new Promise(resolve => setTimeout(resolve, 1300));
-    const kvLoadComplete = new Promise(resolve => {
-      const unwatch = watch(() => kvResourcesLoaded.value, (loaded) => {
+    // スプラッシュは「最低 1300ms 表示」かつ「KV の最初のフレーム描画済み」で閉じる。
+    // 低速環境で描画準備が終わらなくても、最大 6000ms で閉じる。
+    const minDisplay = wait(1300);
+    const kvReady = new Promise<void>(resolve => {
+      if (kvResourcesLoaded.value) return resolve();
+      const unwatch = watch(kvResourcesLoaded, (loaded) => {
         if (loaded) {
           unwatch();
-          resolve(true);
+          resolve();
         }
       });
     });
+    const maxDisplay = wait(3000);
 
-    await Promise.all([kvLoadComplete, kvLoadTimeout]);
+    await Promise.race([Promise.all([kvReady, minDisplay]), maxDisplay]);
   } else {
     await wait(500)
   }

@@ -1,5 +1,5 @@
 <template>
-  <div ref="moduleRoot" class="c-kv" v-intersection-observe="{
+  <div ref="moduleRoot" class="c-kv" :data-ready="isReady" v-intersection-observe="{
     threshold: 0.5
   }">
     <div class="c-kv-bg" id="canvas-wrapper">
@@ -10,86 +10,77 @@
 </template>
 
 <script setup lang="ts">
-const loading = useLoadingState()
-const splashState = useSplashState()
+type KvApp = { pause(): void; resume(): void; destroy(): void }
+
 const kvResourcesLoaded = useKVResourcesLoadedState()
 const moduleRoot = ref<HTMLElement | null>(null)
 const pageVisibleState = usePageVisibleState()
-let appObj: App | null = null;
 
-import { App } from '@/composables/kv/main.js'
+const isReady = ref(false)
+let appObj: KvApp | null = null
+let isUnmounted = false
 
-// Preload resources for KV section (3D objects and textures)
-const preloadKVResources = async () => {
-  const resources = [
-    '/object/aruku_chan_white2.glb',
-    '/images/kv/gold_grass.png'
-  ];
+useHead({
+  link: [
+    { rel: 'preload', as: 'fetch', href: '/object/aruku_chan_white2.glb', crossorigin: 'anonymous' },
+    { rel: 'preload', as: 'image', href: '/images/kv/gold_grass.png', crossorigin: 'anonymous' },
+  ],
+})
 
-  return Promise.all(
-    resources.map(url => {
-      return new Promise((resolve, reject) => {
-        const link = document.createElement('link');
-        link.rel = 'preload';
-        link.as = 'fetch';
-        link.href = url;
-        link.crossOrigin = 'anonymous';
-        link.onload = () => resolve(url);
-        link.onerror = () => reject(new Error(`Failed to preload: ${url}`));
-        document.head.appendChild(link);
-      });
-    })
-  );
-};
+const markReady = () => {
+  if (isUnmounted) return
+  isReady.value = true
+  kvResourcesLoaded.value = true
+}
+
+const onVisibilityChange = () => {
+  pageVisibleState.value = document.visibilityState === 'visible'
+}
+const waitForLayout = (el: HTMLElement) => new Promise<void>((resolve) => {
+  if (el.isConnected && el.clientWidth > 0 && el.clientHeight > 0) return resolve()
+  const observer = new ResizeObserver(() => {
+    if (el.isConnected && el.clientWidth > 0 && el.clientHeight > 0) {
+      observer.disconnect()
+      resolve()
+    }
+  })
+  observer.observe(el)
+})
 
 onMounted(async () => {
-  // Start preloading resources
+  window.addEventListener('visibilitychange', onVisibilityChange)
+
   try {
-    await preloadKVResources();
-    // Mark resources as loaded
-    kvResourcesLoaded.value = true;
-
-    // Defer Three.js initialization to avoid blocking main thread
-    if ('requestIdleCallback' in window) {
-      requestIdleCallback(() => {
-        appObj = new App();
-      }, { timeout: 3000 });
-    } else {
-      // Fallback for browsers without requestIdleCallback
-      setTimeout(() => {
-        appObj = new App();
-      }, 100);
-    }
+    const [{ App }] = await Promise.all([
+      import('@/composables/kv/main.js'),
+      moduleRoot.value ? waitForLayout(moduleRoot.value) : Promise.resolve(),
+    ])
+    if (isUnmounted) return
+    appObj = new App({ onReady: markReady })
+  } catch (error) {
+    console.warn('KV initialization failed:', error)
+    markReady()
   }
-
-  catch (error) {
-    console.warn('Resource preload warning:', error);
-    // Mark as loaded even on error to not block splash
-    kvResourcesLoaded.value = true;
-  }
-
-  window.addEventListener('visibilitychange', () => {
-    pageVisibleState.value = document.visibilityState === 'visible';
-  });
-});
+})
 
 watch(pageVisibleState, (isVisible) => {
-  if (!appObj) return;
-  
+  if (!appObj) return
+
   if (isVisible) {
-    appObj.resume();
+    appObj.resume()
   } else {
-    appObj.pause();
+    appObj.pause()
   }
-});
+})
 
 onUnmounted(() => {
+  isUnmounted = true
+  window.removeEventListener('visibilitychange', onVisibilityChange)
   if (appObj) {
-    appObj.destroy();
-    appObj = null;
+    appObj.destroy()
+    appObj = null
   }
-});
-
+})
 </script>
 
 <style scoped lang="scss">
@@ -101,7 +92,9 @@ onUnmounted(() => {
   opacity: 0;
   transition: opacity 0.5s;
 
-  &.js-active {
+  // js-active はディレクティブが classList で付けるため、Vue の :class と混在させると
+  // 再レンダリング時に消される。準備状態は data 属性で持つ。
+  &.js-active[data-ready="true"] {
     opacity: 1;
   }
 }

@@ -1,6 +1,24 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/Addons.js";
 
+export const KV_MODEL_URL = "/object/aruku_chan_white2.glb";
+export const KV_GRASS_TEXTURE_URL = "/images/kv/gold_grass.png";
+
+const assetCache = {
+  gltf: null,
+  grassTexture: null,
+};
+
+function loadCached(key, loader) {
+  if (!assetCache[key]) {
+    assetCache[key] = loader().catch((error) => {
+      assetCache[key] = null;
+      throw error;
+    });
+  }
+  return assetCache[key];
+}
+
 export class SceneManager {
   constructor(canvas, width, height) {
     this.canvas = canvas;
@@ -31,8 +49,11 @@ export class SceneManager {
     this.setupScene();
     this.setupCamera();
     this.setupLights();
-    this.setupArukuchan();
-    this.setupGrass();
+
+    this.ready = Promise.all([
+      this.setupArukuchan(),
+      this.setupGrass(),
+    ]);
   }
 
   destroy() {
@@ -85,20 +106,18 @@ export class SceneManager {
     this.scene.add(this.ambientLight);
   }
 
-  setupArukuchan() {
-    this.loader.load("/object/aruku_chan_white2.glb", (gltf) => {
-      const arukuchan = gltf.scene;
-      arukuchan.name = "arukuchan";
-      arukuchan.scale.set(0.6, 0.6, 0.6);
-      arukuchan.position.set(4.1, -0.60, 0);
-      arukuchan.rotation.set(0, Math.PI/2, 0);
-      this.arukuchanRotationY = arukuchan.rotation.y;
-      this.arukuchanRotationX = arukuchan.rotation.x;
-      this.arukuchanScaleY = arukuchan.scale.y;
-      this.scene.add(arukuchan);
-    }, undefined, (error) => {
-      console.error("Error loading model:", error);
-    });
+  async setupArukuchan() {
+    const gltf = await loadCached("gltf", () => this.loader.loadAsync(KV_MODEL_URL));
+    if (!this.scene) return; 
+    const arukuchan = gltf.scene;
+    arukuchan.name = "arukuchan";
+    arukuchan.scale.set(0.6, 0.6, 0.6);
+    arukuchan.position.set(4.1, -0.60, 0);
+    arukuchan.rotation.set(0, Math.PI/2, 0);
+    this.arukuchanRotationY = arukuchan.rotation.y;
+    this.arukuchanRotationX = arukuchan.rotation.x;
+    this.arukuchanScaleY = arukuchan.scale.y;
+    this.scene.add(arukuchan);
   }
 
   updateArukuchan() {
@@ -135,8 +154,12 @@ export class SceneManager {
     this.rotationStartTime = Date.now();
   }
 
-  setupGrass() {
-    const grassTexture = new THREE.TextureLoader().load("/images/kv/gold_grass.png");
+  async setupGrass() {
+    const grassTexture = await loadCached("grassTexture", () =>
+      new THREE.TextureLoader().loadAsync(KV_GRASS_TEXTURE_URL)
+    );
+    if (!this.scene) return;
+
     grassTexture.wrapS = THREE.RepeatWrapping;
     grassTexture.wrapT = THREE.RepeatWrapping;
 
