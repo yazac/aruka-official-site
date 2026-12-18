@@ -3,7 +3,7 @@
   <div class="c-splash" :class="{ 'is-leaving': !loading }">
     <div class="c-splash-logo">
       <div class="c-splash-logo-text">
-        <CommonLogoText color="lightgreen" :trigger="animTrigger" :height="{
+        <CommonLogoText color="lightgreen" animation="css" :height="{
           pc: 30,
           sp: 20
         }"/>
@@ -14,10 +14,16 @@
 
 <script setup lang="ts">
 const loading = useLoadingState()
-const animTrigger = ref(false)
 
-onMounted(() => {
-  animTrigger.value = true
+useHead({
+  link: [
+    'a-01', 'r', 'u', 'k', 'a-02'
+  ].map((name) => ({
+    rel: 'preload',
+    as: 'image',
+    type: 'image/svg+xml',
+    href: `/images/aruka-logo/img-aruka-logo-${name}.svg`,
+  })),
 })
 </script>
 
