@@ -172,15 +172,13 @@ const modules = [Navigation]
     aspect-ratio: 1;
   }
 
-  :deep(> img) {
+  > img,
+  :deep(.swiper-slide > img) {
     position: absolute;
     top: 0;
     bottom: 0;
     margin: auto;
     background: gray;
-    margin: auto;
-    top: 0;
-    bottom: 0;
   }
 }
 
