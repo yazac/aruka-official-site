@@ -5,10 +5,9 @@
   "scripts": {
     "build": "nuxt build",
     "dev": "nuxt dev",
-    "generate": "npm run update:works && nuxt generate",
+    "generate": "nuxt generate",
     "preview": "nuxt preview",
-    "postinstall": "nuxt prepare",
-    "update:works": "sh ./shell/update-works.sh"
+    "postinstall": "nuxt prepare"
   },
   "dependencies": {
     "@nuxt/image": "^2.0.0",
@@ -31,7 +30,7 @@
     "stylus-loader": "^8.1.1"
   },
   "volta": {
-    "node": "20.19.0",
-    "npm": "9.8.1"
+    "node": "24.24.0",
+    "npm": "11.0.0"
   }
 }
