@@ -167,12 +167,20 @@ const modules = [Navigation]
     }
   }
 
+  :deep(.swiper-slide) {
+    position: relative;
+    aspect-ratio: 1;
+  }
+
   :deep(> img) {
     position: absolute;
     top: 0;
     bottom: 0;
     margin: auto;
     background: gray;
+    margin: auto;
+    top: 0;
+    bottom: 0;
   }
 }
 
