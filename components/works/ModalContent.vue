@@ -76,6 +76,9 @@
       @click="closeModal()"
       aria-label="Close modal"
     ></button>
+    <div class="frame">
+      <CommonTornPaper />
+    </div>
   </div>
 </template>
 
@@ -106,8 +109,7 @@ const modules = [Navigation]
 @use '@/assets/css/_mixin.scss';
 
 .c-works-modal_content {
-  background: var.$color-white;
-  box-shadow: 0 0 5px 0px rgba(0, 0, 0, 0.2);
+  // 背景と影は .frame の破れた紙が担う（本体に背景があると紙との境目が見えるため持たない）
   display: flex;
 
   @include mixin.pc {
@@ -125,6 +127,22 @@ const modules = [Navigation]
     align-content: stretch;
     margin-bottom: 10vh;
   }
+}
+
+.frame {
+  position: absolute;
+  display: block;
+  width: 105%;
+  height: 105%;
+  top: 0;
+  bottom: 0;
+  margin: auto;
+  left: 50%;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 0 3px rgba(0, 0, 0, 0.2));
+  // 本体の transform（u-anim-stepmotion）が stacking context なので、本体の中身の背面に回る
+  z-index: -1;
+  pointer-events: none;
 }
 
 .c-works-modal_content-texts {
